@@ -1,0 +1,63 @@
+name: Gerar APK Android
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar repositório
+        uses: actions/checkout@v5
+
+      - name: Configurar Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Configurar Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Preparar arquivos atuais do app
+        run: |
+          mkdir -p www
+          cp index.html styles.css app.js manifest.webmanifest sw.js www/
+          cp -r assets www/
+
+      - name: Instalar Capacitor
+        run: |
+          npm init -y
+          npm install @capacitor/core@^7 @capacitor/android@^7
+          npm install -D @capacitor/cli@^7 @capacitor/assets@^3
+          cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "br.com.vitrinedojota.studio",
+            "appName": "Vitrine do Jota",
+            "webDir": "www",
+            "server": { "androidScheme": "https" }
+          }
+          EOF
+
+      - name: Preparar Android
+        run: |
+          npx cap add android
+          npx cap sync android
+
+      - name: Gerar ícone nativo do app
+        run: npx capacitor-assets generate --android --iconBackgroundColor '#080b12' --iconBackgroundColorDark '#080b12'
+
+      - name: Compilar APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Disponibilizar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: vitrine-do-jota-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
